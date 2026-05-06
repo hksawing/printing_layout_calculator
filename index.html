@@ -1,0 +1,1043 @@
+﻿?<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>印刷開紙排版計算系統 - 淺色版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Microsoft JhengHei', 'SimHei', sans-serif;
+            background: #f4f7f6;
+            color: #333;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #ffffff 0%, #e9ecef 100%);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 3px solid #e94560;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .header h1 { font-size: 28px; color: #1a1a2e; margin-bottom: 5px; }
+        .header p { color: #666; font-size: 14px; }
+        .datetime-display { margin-top: 6px; color: #334155; font-size: 13px; font-weight: bold; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        /* 響應式調整 */
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .panel-title {
+            font-size: 18px;
+            color: #e94560;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            background: #fff;
+            color: #333;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            border-color: #e94560;
+            outline: none;
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px 5px;
+            background: linear-gradient(135deg, #e94560 0%, #c73e54 100%);
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            text-align: center;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-compare { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .btn-compare-global { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); grid-column: span 2; }
+        .btn-refresh { background: linear-gradient(135deg, #20bf55 0%, #01baef 100%); margin-top: 8px; }
+        .btn-report { background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); grid-column: span 2; }
+        .btn-print-report { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); margin-bottom: 12px; }
+        
+        .btn-clear {
+            background: transparent;
+            color: #666;
+            border: 2px dashed #ccc;
+            grid-column: span 2;
+        }
+        .btn-clear:hover {
+            border-color: #e94560;
+            color: #e94560;
+            box-shadow: none;
+            transform: none;
+            background: #fffafa;
+        }
+        
+        .visual-area {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .canvas-container {
+            background: #e9ecef;
+            border-radius: 5px;
+            padding: 20px;
+            margin-bottom: 20px;
+            overflow: auto;
+            border: 1px solid #ccc;
+            display: flex;
+            justify-content: center;
+        }
+        #layoutCanvas { border: 1px solid #aaa; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.1); max-width: 100%; height: auto; }
+        
+        .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        @media (max-width: 600px) {
+             .results-grid { grid-template-columns: 1fr; }
+        }
+        .result-card {
+            background: #f8f9fa; border-radius: 8px; padding: 15px; border: 1px solid #eee; border-left: 4px solid #e94560;
+        }
+        .result-card h3 { color: #e94560; margin-bottom: 10px; font-size: 16px; }
+        .result-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #eee; }
+        .result-item:last-child { border-bottom: none; }
+        .result-label { color: #666; }
+        .result-value { color: #333; font-weight: bold; }
+        
+        .paper-preview { display: flex; gap: 20px; margin-top: 15px; flex-wrap: wrap; }
+        .preview-box { flex: 1; min-width: 200px; background: #f8f9fa; border-radius: 8px; padding: 15px; text-align: center; border: 1px solid #eee; }
+        canvas.mini-canvas { max-width: 100%; height: auto; }
+        
+        .comparison-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        .comparison-table th { background: #e9ecef; padding: 10px; border-bottom: 2px solid #ccc; color: #333; white-space: nowrap; }
+        .comparison-table td { padding: 10px; border-bottom: 1px solid #eee; vertical-align: middle; }
+        .comparison-table tr:hover { background-color: #f8f9fa; }
+        .rank-badge {
+            display: inline-block; background: #e94560; color: white; width: 22px; height: 22px; 
+            line-height: 22px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 12px;
+        }
+        .badge-paper {
+            padding: 3px 6px; border-radius: 4px; font-size: 12px; color: white; font-weight: bold; white-space: nowrap;
+        }
+        .bg-zhengdu { background-color: #4facfe; }
+        .bg-daidu { background-color: #e94560; }
+        .bg-tedu { background-color: #f39c12; }
+        
+        .legend-box {
+            display: flex; gap: 15px; justify-content: center; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap;
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .color-box { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #ccc; }
+        .report-meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 8px 16px;
+            margin-bottom: 14px;
+            font-size: 13px;
+        }
+        .report-meta b { color: #111827; }
+        .report-images {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        .report-images img {
+            width: 100%;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            background: #fff;
+        }
+        .tool-result {
+            margin-top: 8px;
+            padding: 10px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #dbeafe;
+            font-size: 13px;
+            color: #1e293b;
+        }
+        .copyright {
+            margin-top: 18px;
+            text-align: center;
+            color: #64748b;
+            font-size: 12px;
+        }
+        .legal-notice {
+            margin-top: 20px;
+            padding: 16px;
+            background: #fff;
+            border: 1px solid #dbeafe;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            color: #334155;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+        .legal-notice h3 {
+            color: #1e293b;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        @media print {
+            body * { visibility: hidden !important; }
+            #reportArea, #reportArea * { visibility: visible !important; }
+            #reportArea {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+            #printReportBtn { display: none !important; }
+            .panel-title { margin-bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>印刷開紙排版計算系統</h1>
+        <p>淺色系介面 | 視覺化邊界標示 | 成本導向利用率計算 | 動態特度紙引擎</p>
+        <div class="datetime-display">目前時間: <span id="currentDateTime">--</span></div>
+    </div>
+    
+    <div class="container">
+        <div class="main-grid">
+            <div class="left-panel">
+                <div class="panel">
+                    <h2 class="panel-title"> Step 1: 產品規格</h2>
+                    <div class="form-group"><label>工作單號</label><input type="text" id="jobNo" placeholder="例如: G123456"></div>
+                    <div class="form-group"><label>工作名稱</label><input type="text" id="jobName" placeholder="例如: A4 宣傳單"></div>
+                    <div class="form-group"><label>成品寬度 (mm)</label><input type="number" id="productWidth" value="210" min="1"></div>
+                    <div class="form-group"><label>成品高度 (mm)</label><input type="number" id="productHeight" value="297" min="1"></div>
+                    <div class="form-group"><label>出血位 (mm)</label><input type="number" id="bleed" value="3" min="0"></div>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title"> Step 2: 紙張設定</h2>
+                    <div class="form-group">
+                        <label>原紙類型</label>
+                        <select id="paperType" onchange="updatePaperOptions()">
+                            <option value="daidu">大度紙 (889×1194)</option>
+                            <option value="zhengdu" selected>正度紙 (787×1092)</option>
+                            <option value="tedu">特度紙 (自訂)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="customSizeGroup" style="display:none;">
+                        <label>特度紙尺寸 (mm)</label>
+                        <input type="number" id="customWidth" placeholder="寬度，例如: 660" value="660" min="1" style="margin-bottom: 8px;">
+                        <input type="number" id="customHeight" placeholder="高度，例如: 960" value="960" min="1">
+                    </div>
+                    <div class="form-group"><label>光邊損耗 (mm)</label><input type="number" id="trimLoss" value="0" min="0"></div>
+                    <button class="btn btn-refresh" onclick="refreshStep3()">刷新 Step 3 開紙選項</button>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title"> Step 3: 開紙計算</h2>
+                    <div class="form-group">
+                        <label>選擇印刷機可用紙尺寸：</label>
+                        <select id="cuttingOptionsSelect" onchange="handleCutSelection()"></select>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h2 class="panel-title"> Step 4: 印刷參數</h2>
+                    <div class="form-group">
+                        <label>咬口方向</label>
+                        <select id="gripperDirection"><option value="long">長邊</option><option value="short">短邊</option></select>
+                    </div>
+                    <div class="form-group"><label>咬口位 (mm)</label><input type="number" id="gripperEdge" value="15" min="0"></div>
+                    <div class="form-group"><label>側規位 (mm)</label><input type="number" id="sideGuide" value="6" min="0"></div>
+                    <div class="form-group"><label>版尾位 (mm)</label><input type="number" id="tailEdge" value="6" min="0"></div>
+                    <div class="form-group"><label>安全邊 (mm)</label><input type="number" id="safetyMargin" value="6" min="0"></div>
+                    <div class="form-group">
+                        <label>允許旋轉排版</label>
+                        <select id="allowRotation"><option value="yes">是</option><option value="no">否</option></select>
+                    </div>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn" onclick="calculateAll()"> 單項計算</button>
+                    <button class="btn btn-compare" onclick="compareAllCuts()"> 比較單紙</button>
+                    <button class="btn btn-compare-global" onclick="compareGlobalCuts()"> 跨紙別全面比較 (大/正/特)</button>
+                    <button class="btn btn-report" onclick="generateReport()">輸出參數及圖像報告</button>
+                    <button class="btn btn-clear" onclick="resetForm()">一鍵清除所有設定與結果</button>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title"> Step 5: 換算小工具</h2>
+                    <div class="form-group"><label>噸價 (每噸)</label><input type="number" id="tonPriceInput" value="0" min="0" step="0.01"></div>
+                    <div class="form-group"><label>張價 (每張)</label><input type="number" id="sheetPriceInput" value="0" min="0" step="0.0001"></div>
+                    <div class="form-group"><label>紙張克重 (g/m2)</label><input type="number" id="paperGsmInput" value="157" min="1" step="0.1"></div>
+                    <div class="form-group"><label>紙張尺寸寬 (mm)</label><input type="number" id="sheetWidthInput" value="787" min="1"></div>
+                    <div class="form-group"><label>紙張尺寸高 (mm)</label><input type="number" id="sheetHeightInput" value="1092" min="1"></div>
+                    <div class="btn-group" style="margin-bottom: 0;">
+                        <button class="btn" onclick="convertTonToSheetPrice()">噸價 → 張價</button>
+                        <button class="btn btn-compare" onclick="convertSheetToTonPrice()">張價 → 噸價</button>
+                    </div>
+                    <div id="priceToolResult" class="tool-result">--</div>
+                </div>
+            </div>
+            
+            <div class="right-panel">
+                <div class="visual-area" id="comparisonArea" style="display:none; margin-bottom: 20px;">
+                    <h2 class="panel-title" id="compareTitle" style="color: #667eea;"> 開紙方案排名</h2>
+                    <p style="font-size: 13px; color: #666; margin-bottom: 15px;">排名邏輯：優先比較「一整張全紙」產出的總數量，數量相同時比較面積利用率 (已納入所有邊界損耗成本)。</p>
+                    <div style="overflow-x: auto;">
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th><th>原紙</th><th>開紙名稱</th><th>上機尺寸</th><th>排法</th>
+                                    <th>單張數</th><th style="color: #e94560;">全紙產量</th><th>利用率</th><th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparisonTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="visual-area" id="cuttingResult" style="display:none;">
+                    <h2 class="panel-title"> 目前選擇：開紙方案</h2>
+                    <div class="results-grid">
+                        <div class="result-card">
+                            <h3> 原紙資訊</h3>
+                            <div class="result-item"><span class="result-label">原紙類型</span><span class="result-value" id="originalPaperType">--</span></div>
+                            <div class="result-item"><span class="result-label">原紙尺寸</span><span class="result-value" id="originalSize">--</span></div>
+                        </div>
+                        <div class="result-card">
+                            <h3> 選擇開紙</h3>
+                            <div class="result-item"><span class="result-label">開紙名稱</span><span class="result-value" id="cutName">--</span></div>
+                            <div class="result-item"><span class="result-label">上機尺寸</span><span class="result-value" id="cutSize">--</span></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="visual-area" style="margin-top: 15px;">
+                    <h2 class="panel-title"> 排版可視化 (詳細邊界標示)</h2>
+                    
+                    <div class="legend-box">
+                        <div class="legend-item"><div class="color-box" style="background: rgba(233, 69, 96, 0.2);"></div><span>咬口位 (下)</span></div>
+                        <div class="legend-item"><div class="color-box" style="background: rgba(52, 152, 219, 0.2);"></div><span>版尾位 (上)</span></div>
+                        <div class="legend-item"><div class="color-box" style="background: rgba(243, 156, 18, 0.2);"></div><span>側規位 (左)</span></div>
+                        <div class="legend-item"><div class="color-box" style="background: rgba(155, 89, 182, 0.2);"></div><span>安全邊 (右)</span></div>
+                    </div>
+                    <div class="legend-box" style="margin-top: -5px;">
+                        <div class="legend-item"><div class="color-box" style="border: 2px solid #000; background: transparent;"></div><span>成品框 (黑線)</span></div>
+                        <div class="legend-item"><div class="color-box" style="border: 1.5px dashed #e74c3c; background: rgba(231, 76, 60, 0.05);"></div><span>出血框 (紅線)</span></div>
+                    </div>
+                    
+                    <div class="canvas-container">
+                        <canvas id="layoutCanvas" width="800" height="500"></canvas>
+                    </div>
+                    <div class="paper-preview">
+                        <div class="preview-box"><h4>正常方向</h4><canvas id="normalCanvas" class="mini-canvas" width="280" height="180"></canvas><div id="normalInfo" style="color:#333; margin-top:5px;">--</div></div>
+                        <div class="preview-box"><h4>旋轉90°</h4><canvas id="rotatedCanvas" class="mini-canvas" width="280" height="180"></canvas><div id="rotatedInfo" style="color:#333; margin-top:5px;">--</div></div>
+                    </div>
+                </div>
+
+                <div class="visual-area" id="reportArea" style="display:none; margin-top: 15px;">
+                    <h2 class="panel-title">報告輸出</h2>
+                    <button class="btn btn-print-report" id="printReportBtn" onclick="printReport()">列印報告</button>
+                    <div id="reportContent"></div>
+                </div>
+            </div>
+        </div>
+        <div class="legal-notice">
+            <h3>版權與使用條款</h3>
+            <div>本系統及其程式碼、演算法、介面設計、圖像輸出格式與相關文件，其著作權及一切權利均由作者 samgorsamgor291@gmail.com 擁有。</div>
+            <div>未經作者書面授權，任何人不得進行下列行為：</div>
+            <div>1) 重製：包含全部或部分程式碼、畫面、報告樣式與演算法邏輯。</div>
+            <div>2) 改作：包含修改、反向工程、拆解、轉換或衍生開發。</div>
+            <div>3) 商業使用：包含收費服務、內外部商業專案導入、營利用途部署。</div>
+            <div>4) 再散布：包含分享、轉售、轉授權、上傳至任何公開或私有平台。</div>
+            <div>授權申請與聯絡方式：請先聯絡作者 SAMUEL 取得書面授權（可先提供使用單位、用途、部署範圍與使用期間）。</div>
+            <div>授權流程：提出申請 → 作者審核 → 雙方確認授權條件 → 書面授權生效後方可使用。</div>
+            <div>違反本條款者，作者保留終止授權、要求停止使用與追究法律責任之權利。</div>
+        </div>
+        <div class="copyright">作者 samgorsamgor291@gmail.com 版權所有</div>
+    </div>
+    
+    <script>
+        const PAPER_SPECS = {
+            daidu: { name: '大度紙', original: { width: 889, height: 1194 } },
+            zhengdu: { name: '正度紙', original: { width: 787, height: 1092 } }
+        };
+        
+        const STANDARD_CUTS = {
+            zhengdu: [
+                { name: '全開', width: 780, height: 1080, method: '光邊後尺寸' },
+                { name: '對開 (1*2)', width: 540, height: 780, method: '1×2 切法' },
+                { name: '對開 (2*1)', width: 390, height: 1080, method: '2×1 切法' },
+                { name: '3開 (1*3)', width: 360, height: 780, method: '1×3 切法' },
+                { name: '3開 (3*1)', width: 260, height: 1080, method: '3×1 切法' },
+                { name: '3開 (丁)', width: 390, height: 690, method: '3×1 切法' },
+                { name: '4開 (2*2)', width: 390, height: 540, method: '2×2 切法' },
+                { name: '4開 (1*4)', width: 270, height: 780, method: '1×4 切法' },
+                { name: '4開 (4*1)', width: 195, height: 1080, method: '4×1 切法' },
+                { name: '5開 (1*5)', width: 216, height: 780, method: '1×5 切法' },
+                { name: '6開 (2*3)', width: 260, height: 540, method: '2×3 切法' },
+                { name: '6開 (3*2)', width: 360, height: 390, method: '3×2 切法' },
+                { name: '6開 (1*6)', width: 180, height: 780, method: '1×6 切法' },
+                { name: '6開 (6*1)', width: 130, height: 1080, method: '6×1 切法' },
+                { name: '8開 (2*4)', width: 270, height: 390, method: '2×4 切法' },
+                { name: '8開 (4*2)', width: 195, height: 540, method: '4×2 切法' },
+                { name: '9開 (3*3)', width: 260, height: 360, method: '3×3 切法' },
+                { name: '10開 (2*5)', width: 216, height: 390, method: '2×5 切法' },
+                { name: '12開 (3*4)', width: 260, height: 270, method: '3×4 切法' },
+                { name: '12開 (4*3)', width: 195, height: 360, method: '4×3 切法' },
+                { name: '12開 (2*6)', width: 180, height: 390, method: '2×6 切法' },
+                { name: '12開 (6*2)', width: 130, height: 540, method: '6×2 切法' },
+                { name: '15開 (3*5)', width: 216, height: 260, method: '3×5 切法' },
+                { name: '16開 (4*4)', width: 195, height: 270, method: '4×4 切法' },
+                { name: '16開 (2*8)', width: 135, height: 390, method: '2×8 切法' },
+                { name: '18開 (3*6)', width: 180, height: 260, method: '3×6 切法' },
+                { name: '18開 (6*3)', width: 130, height: 360, method: '6×3 切法' },
+                { name: '20開 (4*5)', width: 195, height: 216, method: '4×5 切法' },
+                { name: '24開 (4*6)', width: 180, height: 195, method: '4×6 切法' },
+                { name: '24開 (6*4)', width: 130, height: 270, method: '6×4 切法' },
+                { name: '24開 (3*8)', width: 135, height: 260, method: '3×8 切法' },
+                { name: '32開 (4*8)', width: 135, height: 195, method: '4×8 切法' },
+                { name: '32開 (8*4)', width: 97, height: 270, method: '8×4 切法' },
+                { name: '36開 (6*6)', width: 130, height: 180, method: '6×6 切法' },
+                { name: '40開 (5*8)', width: 135, height: 156, method: '5×8 切法' },
+                { name: '48開 (6*8)', width: 130, height: 135, method: '6×8 切法' },
+                { name: '64開 (8*8)', width: 97, height: 135, method: '8×8 切法' }
+            ],
+            daidu: [
+                { name: '全開', width: 882, height: 1182, method: '光邊後尺寸' },
+                { name: '對開 (1*2)', width: 590, height: 882, method: '1×2 切法' },
+                { name: '對開 (2*1)', width: 440, height: 1182, method: '2×1 切法' },
+                { name: '3開 (1*3)', width: 394, height: 882, method: '1×3 切法' },
+                { name: '3開 (3*1)', width: 294, height: 1182, method: '3×1 切法' },
+                { name: '3開 (丁)', width: 440, height: 742, method: '3×1 切法' },
+                { name: '4開 (2*2)', width: 440, height: 590, method: '2×2 切法' },
+                { name: '4開 (1*4)', width: 295, height: 882, method: '1×4 切法' },
+                { name: '4開 (4*1)', width: 220, height: 1182, method: '4×1 切法' },
+                { name: '5開 (1*5)', width: 236, height: 882, method: '1×5 切法' },
+                { name: '6開 (2*3)', width: 294, height: 590, method: '2×3 切法' },
+                { name: '6開 (3*2)', width: 394, height: 440, method: '3×2 切法' },
+                { name: '6開 (1*6)', width: 197, height: 882, method: '1×6 切法' },
+                { name: '6開 (6*1)', width: 147, height: 1182, method: '6×1 切法' },
+                { name: '8開 (2*4)', width: 295, height: 440, method: '2×4 切法' },
+                { name: '8開 (4*2)', width: 220, height: 590, method: '4×2 切法' },
+                { name: '9開 (3*3)', width: 294, height: 394, method: '3×3 切法' },
+                { name: '10開 (2*5)', width: 236, height: 440, method: '2×5 切法' },
+                { name: '12開 (3*4)', width: 294, height: 295, method: '3×4 切法' },
+                { name: '12開 (4*3)', width: 220, height: 394, method: '4×3 切法' },
+                { name: '12開 (2*6)', width: 197, height: 440, method: '2×6 切法' },
+                { name: '12開 (6*2)', width: 147, height: 590, method: '6×2 切法' },
+                { name: '15開 (3*5)', width: 236, height: 294, method: '3×5 切法' },
+                { name: '16開 (4*4)', width: 220, height: 295, method: '4×4 切法' },
+                { name: '16開 (2*8)', width: 147, height: 440, method: '2×8 切法' },
+                { name: '18開 (3*6)', width: 197, height: 294, method: '3×6 切法' },
+                { name: '18開 (6*3)', width: 147, height: 394, method: '6×3 切法' },
+                { name: '20開 (4*5)', width: 220, height: 236, method: '4×5 切法' },
+                { name: '24開 (4*6)', width: 197, height: 220, method: '4×6 切法' },
+                { name: '24開 (6*4)', width: 147, height: 295, method: '6×4 切法' },
+                { name: '24開 (3*8)', width: 147, height: 294, method: '3×8 切法' },
+                { name: '32開 (4*8)', width: 147, height: 220, method: '4×8 切法' },
+                { name: '32開 (8*4)', width: 110, height: 295, method: '8×4 切法' },
+                { name: '36開 (6*6)', width: 147, height: 197, method: '6×6 切法' },
+                { name: '40開 (5*8)', width: 147, height: 176, method: '5×8 切法' },
+                { name: '48開 (6*8)', width: 147, height: 147, method: '6×8 切法' },
+                { name: '64開 (8*8)', width: 110, height: 147, method: '8×8 切法' }
+            ]
+        };
+
+        const CUSTOM_CUT_TEMPLATES = [
+            { name: '全開', wDiv: 1, hDiv: 1, method: '原紙尺寸' },
+            { name: '對開 (1*2)', wDiv: 1, hDiv: 2, method: '1×2 切法', swap: true },
+            { name: '對開 (2*1)', wDiv: 2, hDiv: 1, method: '2×1 切法' },
+            { name: '3開 (1*3)', wDiv: 1, hDiv: 3, method: '1×3 切法', swap: true },
+            { name: '3開 (3*1)', wDiv: 3, hDiv: 1, method: '3×1 切法' },
+            { name: '3開 (丁)', isDing: true, method: '3×1 切法' },
+            { name: '4開 (2*2)', wDiv: 2, hDiv: 2, method: '2×2 切法' },
+            { name: '4開 (1*4)', wDiv: 1, hDiv: 4, method: '1×4 切法', swap: true },
+            { name: '4開 (4*1)', wDiv: 4, hDiv: 1, method: '4×1 切法' },
+            { name: '5開 (1*5)', wDiv: 1, hDiv: 5, method: '1×5 切法', swap: true },
+            { name: '6開 (2*3)', wDiv: 3, hDiv: 2, method: '2×3 切法' },
+            { name: '6開 (3*2)', wDiv: 2, hDiv: 3, method: '3×2 切法', swap: true },
+            { name: '6開 (1*6)', wDiv: 1, hDiv: 6, method: '1×6 切法', swap: true },
+            { name: '6開 (6*1)', wDiv: 6, hDiv: 1, method: '6×1 切法' },
+            { name: '8開 (2*4)', wDiv: 2, hDiv: 4, method: '2×4 切法', swap: true },
+            { name: '8開 (4*2)', wDiv: 4, hDiv: 2, method: '4×2 切法' },
+            { name: '9開 (3*3)', wDiv: 3, hDiv: 3, method: '3×3 切法' },
+            { name: '10開 (2*5)', wDiv: 2, hDiv: 5, method: '2×5 切法', swap: true },
+            { name: '12開 (3*4)', wDiv: 3, hDiv: 4, method: '3×4 切法' },
+            { name: '12開 (4*3)', wDiv: 4, hDiv: 3, method: '4×3 切法' },
+            { name: '12開 (2*6)', wDiv: 2, hDiv: 6, method: '2×6 切法', swap: true },
+            { name: '12開 (6*2)', wDiv: 6, hDiv: 2, method: '6×2 切法' },
+            { name: '15開 (3*5)', wDiv: 3, hDiv: 5, method: '3×5 切法', swap: true },
+            { name: '16開 (4*4)', wDiv: 4, hDiv: 4, method: '4×4 切法' },
+            { name: '16開 (2*8)', wDiv: 2, hDiv: 8, method: '2×8 切法', swap: true },
+            { name: '18開 (3*6)', wDiv: 3, hDiv: 6, method: '3×6 切法', swap: true },
+            { name: '18開 (6*3)', wDiv: 6, hDiv: 3, method: '6×3 切法' },
+            { name: '20開 (4*5)', wDiv: 4, hDiv: 5, method: '4×5 切法' },
+            { name: '24開 (4*6)', wDiv: 4, hDiv: 6, method: '4×6 切法', swap: true },
+            { name: '24開 (6*4)', wDiv: 6, hDiv: 4, method: '6×4 切法' },
+            { name: '24開 (3*8)', wDiv: 3, hDiv: 8, method: '3×8 切法', swap: true },
+            { name: '32開 (4*8)', wDiv: 4, hDiv: 8, method: '4×8 切法', swap: true },
+            { name: '32開 (8*4)', wDiv: 8, hDiv: 4, method: '8×4 切法' },
+            { name: '36開 (6*6)', wDiv: 6, hDiv: 6, method: '6×6 切法' },
+            { name: '40開 (5*8)', wDiv: 5, hDiv: 8, method: '5×8 切法', swap: true },
+            { name: '48開 (6*8)', wDiv: 6, hDiv: 8, method: '6×8 切法' },
+            { name: '64開 (8*8)', wDiv: 8, hDiv: 8, method: '8×8 切法' }
+        ];
+
+        function getDynamicTeduCuts(tW, tH) {
+            return CUSTOM_CUT_TEMPLATES.map(tpl => {
+                let cw, ch, actualPieces;
+                if (tpl.isDing) {
+                    cw = tW / 2; ch = tH - cw;
+                    actualPieces = 2 + Math.floor(tW / ch);
+                } else if (tpl.swap) {
+                    cw = tH / tpl.hDiv; ch = tW / tpl.wDiv;
+                    actualPieces = tpl.wDiv * tpl.hDiv;
+                } else {
+                    cw = tW / tpl.wDiv; ch = tH / tpl.hDiv;
+                    actualPieces = tpl.wDiv * tpl.hDiv;
+                }
+                return { 
+                    name: tpl.name, 
+                    width: cw, 
+                    height: ch, 
+                    method: tpl.method,
+                    customPieces: actualPieces
+                };
+            });
+        }
+        
+        let currentResult = null;
+        let selectedCut = null;
+        let currentCuts = [];
+
+        function formatDateTime(d) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        function updateDateTime() {
+            const el = document.getElementById('currentDateTime');
+            if (el) el.textContent = formatDateTime(new Date());
+        }
+
+        function getSheetAreaM2() {
+            const w = parseFloat(document.getElementById('sheetWidthInput').value);
+            const h = parseFloat(document.getElementById('sheetHeightInput').value);
+            if (!w || !h || w <= 0 || h <= 0) return null;
+            return (w / 1000) * (h / 1000);
+        }
+
+        function convertTonToSheetPrice() {
+            const tonPrice = parseFloat(document.getElementById('tonPriceInput').value);
+            const gsm = parseFloat(document.getElementById('paperGsmInput').value);
+            const area = getSheetAreaM2();
+            const resultEl = document.getElementById('priceToolResult');
+            if (!tonPrice || !gsm || !area) {
+                resultEl.textContent = '請先輸入有效噸價、克重與紙張尺寸';
+                return;
+            }
+            const sheetPrice = (tonPrice * gsm * area) / 1000000;
+            document.getElementById('sheetPriceInput').value = sheetPrice.toFixed(4);
+            resultEl.textContent = `張價 = ${sheetPrice.toFixed(4)} / 張 (面積 ${area.toFixed(4)} m2)`;
+        }
+
+        function convertSheetToTonPrice() {
+            const sheetPrice = parseFloat(document.getElementById('sheetPriceInput').value);
+            const gsm = parseFloat(document.getElementById('paperGsmInput').value);
+            const area = getSheetAreaM2();
+            const resultEl = document.getElementById('priceToolResult');
+            if (!sheetPrice || !gsm || !area) {
+                resultEl.textContent = '請先輸入有效張價、克重與紙張尺寸';
+                return;
+            }
+            const tonPrice = (sheetPrice * 1000000) / (gsm * area);
+            document.getElementById('tonPriceInput').value = tonPrice.toFixed(2);
+            resultEl.textContent = `噸價 = ${tonPrice.toFixed(2)} / 噸 (面積 ${area.toFixed(4)} m2)`;
+        }
+
+        function resetForm() {
+            document.getElementById('jobNo').value = '';
+            document.getElementById('jobName').value = '';
+            document.getElementById('productWidth').value = 210;
+            document.getElementById('productHeight').value = 297;
+            document.getElementById('bleed').value = 3;
+            
+            document.getElementById('paperType').value = 'zhengdu';
+            document.getElementById('customWidth').value = 660;
+            document.getElementById('customHeight').value = 960;
+            document.getElementById('trimLoss').value = 0;
+            
+            document.getElementById('gripperDirection').value = 'long';
+            document.getElementById('gripperEdge').value = 15;
+            document.getElementById('sideGuide').value = 6;
+            document.getElementById('tailEdge').value = 6;
+            document.getElementById('safetyMargin').value = 6;
+            document.getElementById('allowRotation').value = 'yes';
+            
+            document.getElementById('comparisonArea').style.display = 'none';
+            document.getElementById('cuttingResult').style.display = 'none';
+            document.getElementById('reportArea').style.display = 'none';
+            document.getElementById('reportContent').innerHTML = '';
+            document.getElementById('tonPriceInput').value = 0;
+            document.getElementById('sheetPriceInput').value = 0;
+            document.getElementById('paperGsmInput').value = 157;
+            document.getElementById('sheetWidthInput').value = 787;
+            document.getElementById('sheetHeightInput').value = 1092;
+            document.getElementById('priceToolResult').textContent = '--';
+            
+            const canvasIds = ['layoutCanvas', 'normalCanvas', 'rotatedCanvas'];
+            canvasIds.forEach(id => {
+                const canvas = document.getElementById(id);
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            });
+            
+            document.getElementById('normalInfo').innerHTML = '--';
+            document.getElementById('rotatedInfo').innerHTML = '--';
+            
+            updatePaperOptions();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function getPaperTypeDisplayName() {
+            const paperTypeSelect = document.getElementById('paperType');
+            let paperTypeName = paperTypeSelect.options[paperTypeSelect.selectedIndex].text;
+            if (paperTypeSelect.value === 'tedu') {
+                paperTypeName += ` (${document.getElementById('customWidth').value}×${document.getElementById('customHeight').value})`;
+            }
+            return paperTypeName;
+        }
+        
+        function updatePaperOptions() {
+            const type = document.getElementById('paperType').value;
+            document.getElementById('customSizeGroup').style.display = type === 'tedu' ? 'block' : 'none';
+            generateCuttingOptions();
+        }
+        
+        function generateCuttingOptions() {
+            const paperType = document.getElementById('paperType').value;
+            const selectContainer = document.getElementById('cuttingOptionsSelect');
+            selectContainer.innerHTML = '';
+
+            if (paperType === 'tedu') {
+                const customWidth = parseFloat(document.getElementById('customWidth').value);
+                const customHeight = parseFloat(document.getElementById('customHeight').value);
+                const trimLoss = parseFloat(document.getElementById('trimLoss').value) || 0;
+                if (!customWidth || !customHeight) return;
+                const trimmedWidth = customWidth - trimLoss;
+                const trimmedHeight = customHeight - trimLoss;
+                if (trimmedWidth <= 0 || trimmedHeight <= 0) return;
+                
+                currentCuts = getDynamicTeduCuts(trimmedWidth, trimmedHeight);
+            } else {
+                currentCuts = STANDARD_CUTS[paperType]; 
+            }
+            
+            currentCuts.forEach((cut, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${cut.name} (${Math.round(cut.width)}×${Math.round(cut.height)} mm)`;
+                selectContainer.appendChild(option);
+            });
+            if (currentCuts.length > 0) selectedCut = currentCuts[0];
+        }
+        
+        function handleCutSelection() {
+            selectedCut = currentCuts[parseInt(document.getElementById('cuttingOptionsSelect').value, 10)];
+        }
+
+        function refreshStep3() {
+            generateCuttingOptions();
+            const select = document.getElementById('cuttingOptionsSelect');
+            if (select.options.length > 0) {
+                select.selectedIndex = 0;
+                handleCutSelection();
+                calculateAll();
+            } else {
+                alert('Step 2 紙張設定無有效尺寸，請檢查特度紙與光邊設定');
+            }
+        }
+        
+        function compareAllCuts() {
+            document.getElementById('compareTitle').textContent = " 單一紙張方案排名";
+            document.getElementById('compareTitle').style.color = "#4facfe";
+            runComparisonEngine(currentCuts, document.getElementById('paperType').value);
+        }
+
+        function compareGlobalCuts() {
+            document.getElementById('compareTitle').textContent = " 跨紙別全面比較排名";
+            document.getElementById('compareTitle').style.color = "#667eea";
+            let globalPool = [];
+            STANDARD_CUTS['zhengdu'].forEach((cut, idx) => globalPool.push({ ...cut, paperTypeVal: 'zhengdu', paperTypeName: '正度', bgClass: 'bg-zhengdu', localIndex: idx }));
+            STANDARD_CUTS['daidu'].forEach((cut, idx) => globalPool.push({ ...cut, paperTypeVal: 'daidu', paperTypeName: '大度', bgClass: 'bg-daidu', localIndex: idx }));
+            
+            const customWidth = parseFloat(document.getElementById('customWidth').value);
+            const customHeight = parseFloat(document.getElementById('customHeight').value);
+            if (customWidth && customHeight) {
+                const trimLoss = parseFloat(document.getElementById('trimLoss').value) || 0;
+                const tW = customWidth - trimLoss, tH = customHeight - trimLoss;
+                if (tW <= 0 || tH <= 0) {
+                    runComparisonEngine(globalPool, 'mixed');
+                    return;
+                }
+                const teduCuts = getDynamicTeduCuts(tW, tH);
+                teduCuts.forEach((cut, idx) => globalPool.push({ ...cut, paperTypeVal: 'tedu', paperTypeName: '特度', bgClass: 'bg-tedu', localIndex: idx }));
+            }
+            runComparisonEngine(globalPool, 'mixed');
+        }
+
+        function runComparisonEngine(pool, poolType) {
+            const pW = parseFloat(document.getElementById('productWidth').value), pH = parseFloat(document.getElementById('productHeight').value);
+            const bleed = parseFloat(document.getElementById('bleed').value);
+            const gDir = document.getElementById('gripperDirection').value;
+            const gEdge = parseFloat(document.getElementById('gripperEdge').value), side = parseFloat(document.getElementById('sideGuide').value);
+            const tail = parseFloat(document.getElementById('tailEdge').value), safe = parseFloat(document.getElementById('safetyMargin').value);
+            const allowRot = document.getElementById('allowRotation').value === 'yes';
+            
+            const lW = pW + bleed * 2, lH = pH + bleed * 2, productArea = lW * lH;
+            let results = [];
+            
+            pool.forEach((cut, index) => {
+                let feedW = gDir === 'long' ? Math.max(cut.width, cut.height) : Math.min(cut.width, cut.height);
+                let feedH = gDir === 'long' ? Math.min(cut.width, cut.height) : Math.max(cut.width, cut.height);
+                const usableW = feedW - side - safe, usableH = feedH - gEdge - tail;
+                
+                const normalTotal = Math.max(0, Math.floor(usableW / lW + 1e-6)) * Math.max(0, Math.floor(usableH / lH + 1e-6));
+                const rotatedTotal = allowRot ? Math.max(0, Math.floor(usableW / lH + 1e-6)) * Math.max(0, Math.floor(usableH / lW + 1e-6)) : 0;
+                const bestTotal = Math.max(normalTotal, rotatedTotal);
+                const isRotated = bestTotal === rotatedTotal && rotatedTotal > normalTotal;
+                
+                if (bestTotal > 0) {
+                    let pieces = cut.customPieces; 
+                    if (!pieces) {
+                        pieces = 1;
+                        if (cut.name.includes('對')) pieces = 2;
+                        else if (!cut.name.includes('全')) { 
+                            const m = cut.name.match(/^(\d+)開/); 
+                            if (m) pieces = parseInt(m[1], 10); 
+                        }
+                    }
+                    const util = ((bestTotal * productArea) / (feedW * feedH) * 100).toFixed(1);
+                    const pTypeVal = poolType === 'mixed' ? cut.paperTypeVal : document.getElementById('paperType').value;
+                    const pTypeName = poolType === 'mixed' ? cut.paperTypeName : document.getElementById('paperType').options[document.getElementById('paperType').selectedIndex].text.split(' ')[0];
+                    const bgClass = poolType === 'mixed' ? cut.bgClass : 'bg-zhengdu';
+                    const localIdx = poolType === 'mixed' ? cut.localIndex : index;
+                    
+                    results.push({
+                        paperTypeVal: pTypeVal, paperTypeName: pTypeName, bgClass: bgClass, localIndex: localIdx,
+                        name: cut.name, size: `${Math.round(feedW)}×${Math.round(feedH)}`, method: isRotated ? '旋轉90°' : '正常',
+                        singleTotal: bestTotal, fullSheetTotal: bestTotal * pieces, utilization: parseFloat(util)
+                    });
+                }
+            });
+            
+            results.sort((a, b) => b.fullSheetTotal !== a.fullSheetTotal ? b.fullSheetTotal - a.fullSheetTotal : b.utilization - a.utilization);
+            
+            const tbody = document.getElementById('comparisonTableBody'); tbody.innerHTML = '';
+            if (results.length === 0) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">無可排版方案</td></tr>';
+            else {
+                results.forEach((res, i) => {
+                    const tr = document.createElement('tr');
+                    if (i === 0) tr.style.backgroundColor = 'rgba(78, 205, 196, 0.15)';
+                    tr.innerHTML = `<td>${i===0 ? '<span class="rank-badge">1</span> ' : i+1}</td>
+                        <td><span class="badge-paper ${res.bgClass}">${res.paperTypeName}</span></td>
+                        <td style="font-weight:bold;">${res.name}</td><td>${res.size}</td><td>${res.method}</td><td>${res.singleTotal}</td>
+                        <td style="font-weight:bold; color:#e94560;">${res.fullSheetTotal}</td><td>${res.utilization}%</td>
+                        <td><button class="btn" style="padding:4px 8px; font-size:12px; width:auto;" onclick="applyGlobalCut('${res.paperTypeVal}', ${res.localIndex})">套用</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            }
+            document.getElementById('comparisonArea').style.display = 'block';
+            document.getElementById('comparisonArea').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function applyGlobalCut(paperTypeVal, localIndex) {
+            document.getElementById('paperType').value = paperTypeVal; updatePaperOptions();
+            document.getElementById('cuttingOptionsSelect').value = localIndex; handleCutSelection();
+            calculateAll(); document.getElementById('cuttingResult').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function calculateAll() {
+            const pW = parseFloat(document.getElementById('productWidth').value), pH = parseFloat(document.getElementById('productHeight').value);
+            const bleed = parseFloat(document.getElementById('bleed').value);
+            const gDir = document.getElementById('gripperDirection').value, gEdge = parseFloat(document.getElementById('gripperEdge').value);
+            const side = parseFloat(document.getElementById('sideGuide').value), tail = parseFloat(document.getElementById('tailEdge').value);
+            const safe = parseFloat(document.getElementById('safetyMargin').value), allowRot = document.getElementById('allowRotation').value === 'yes';
+            
+            const layoutWidth = pW + bleed * 2, layoutHeight = pH + bleed * 2;
+            if (!selectedCut) { alert('請先選擇開紙尺寸'); return; }
+            
+            let feedW = gDir === 'long' ? Math.max(selectedCut.width, selectedCut.height) : Math.min(selectedCut.width, selectedCut.height);
+            let feedH = gDir === 'long' ? Math.min(selectedCut.width, selectedCut.height) : Math.max(selectedCut.width, selectedCut.height);
+            
+            const usableW = feedW - side - safe, usableH = feedH - gEdge - tail;
+            
+            const normalH = Math.max(0, Math.floor(usableW / layoutWidth + 1e-6));
+            const normalV = Math.max(0, Math.floor(usableH / layoutHeight + 1e-6));
+            const normalTotal = normalH * normalV;
+            
+            const normalUtil = normalTotal > 0 ? ((normalTotal * layoutWidth * layoutHeight) / (feedW * feedH) * 100).toFixed(1) : 0;
+            
+            let rotatedH = 0, rotatedV = 0, rotatedTotal = 0, rotatedUtil = 0;
+            if (allowRot) {
+                rotatedH = Math.max(0, Math.floor(usableW / layoutHeight + 1e-6)); 
+                rotatedV = Math.max(0, Math.floor(usableH / layoutWidth + 1e-6));
+                rotatedTotal = rotatedH * rotatedV;
+                rotatedUtil = rotatedTotal > 0 ? ((rotatedTotal * layoutWidth * layoutHeight) / (feedW * feedH) * 100).toFixed(1) : 0;
+            }
+            
+            currentResult = {
+                product: { width: pW, height: pH, bleed: bleed },
+                cut: { name: selectedCut.name, width: selectedCut.width, height: selectedCut.height },
+                feed: { width: feedW, height: feedH }, layout: { width: layoutWidth, height: layoutHeight }, usable: { width: usableW, height: usableH },
+                normal: { h: normalH, v: normalV, total: normalTotal, util: normalUtil }, rotated: { h: rotatedH, v: rotatedV, total: rotatedTotal, util: rotatedUtil },
+                gripper: { direction: gDir, edge: gEdge, sideGuide: side, tailEdge: tail, safetyMargin: safe }
+            };
+            
+            const paperTypeName = getPaperTypeDisplayName();
+
+            document.getElementById('cuttingResult').style.display = 'block';
+            document.getElementById('originalPaperType').textContent = paperTypeName;
+            document.getElementById('originalSize').textContent = "參考上方紙張設定";
+            document.getElementById('cutName').textContent = currentResult.cut.name;
+            document.getElementById('cutSize').textContent = `${Math.round(currentResult.feed.width)}×${Math.round(currentResult.feed.height)}`;
+            document.getElementById('normalInfo').innerHTML = `${currentResult.normal.h}×${currentResult.normal.v} = <strong>${currentResult.normal.total}</strong> 個<br>利用率: ${currentResult.normal.util}%`;
+            document.getElementById('rotatedInfo').innerHTML = `${currentResult.rotated.h}×${currentResult.rotated.v} = <strong>${currentResult.rotated.total}</strong> 個<br>利用率: ${currentResult.rotated.util}%`;
+            
+            drawLayout();
+            drawMiniLayout(document.getElementById('normalCanvas').getContext('2d'), document.getElementById('normalCanvas'), currentResult.normal, false);
+            drawMiniLayout(document.getElementById('rotatedCanvas').getContext('2d'), document.getElementById('rotatedCanvas'), currentResult.rotated, true);
+        }
+
+        function generateReport() {
+            if (!currentResult) {
+                calculateAll();
+                if (!currentResult) return;
+            }
+
+            const reportTime = formatDateTime(new Date());
+            const jobNo = document.getElementById('jobNo').value.trim() || '--';
+            const jobName = document.getElementById('jobName').value.trim() || '--';
+            const paperTypeName = getPaperTypeDisplayName();
+            const selectedMode = currentResult.normal.total >= currentResult.rotated.total ? '正常方向' : '旋轉90°';
+
+            const layoutImg = document.getElementById('layoutCanvas').toDataURL('image/png');
+            const normalImg = document.getElementById('normalCanvas').toDataURL('image/png');
+            const rotatedImg = document.getElementById('rotatedCanvas').toDataURL('image/png');
+
+            const content = `
+                <div class="report-meta">
+                    <div><b>報告時間:</b> ${reportTime}</div>
+                    <div><b>工作單號:</b> ${jobNo}</div>
+                    <div><b>工作名稱:</b> ${jobName}</div>
+                    <div><b>原紙類型:</b> ${paperTypeName}</div>
+                    <div><b>開紙名稱:</b> ${currentResult.cut.name}</div>
+                    <div><b>上機尺寸:</b> ${Math.round(currentResult.feed.width)}×${Math.round(currentResult.feed.height)} mm</div>
+                    <div><b>成品尺寸:</b> ${currentResult.product.width}×${currentResult.product.height} mm</div>
+                    <div><b>出血位:</b> ${currentResult.product.bleed} mm</div>
+                    <div><b>咬口方向:</b> ${currentResult.gripper.direction === 'long' ? '長邊' : '短邊'}</div>
+                    <div><b>咬口/側規/版尾/安全:</b> ${currentResult.gripper.edge}/${currentResult.gripper.sideGuide}/${currentResult.gripper.tailEdge}/${currentResult.gripper.safetyMargin} mm</div>
+                    <div><b>正常排版:</b> ${currentResult.normal.h}×${currentResult.normal.v} = ${currentResult.normal.total} 個 (${currentResult.normal.util}%)</div>
+                    <div><b>旋轉排版:</b> ${currentResult.rotated.h}×${currentResult.rotated.v} = ${currentResult.rotated.total} 個 (${currentResult.rotated.util}%)</div>
+                    <div><b>建議排法:</b> ${selectedMode}</div>
+                </div>
+                <div class="report-images">
+                    <div><b>主視圖</b><img src="${layoutImg}" alt="主視圖"></div>
+                    <div><b>正常方向預覽</b><img src="${normalImg}" alt="正常方向預覽"></div>
+                    <div><b>旋轉90°預覽</b><img src="${rotatedImg}" alt="旋轉90度預覽"></div>
+                </div>
+            `;
+            document.getElementById('reportContent').innerHTML = content;
+            document.getElementById('reportArea').style.display = 'block';
+            document.getElementById('reportArea').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function printReport() {
+            const reportArea = document.getElementById('reportArea');
+            if (reportArea.style.display === 'none' || !document.getElementById('reportContent').innerHTML.trim()) {
+                generateReport();
+            }
+            window.print();
+        }
+        
+        function drawLayout() {
+            const canvas = document.getElementById('layoutCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const padding = 60; 
+            const pW = currentResult.feed.width, pH = currentResult.feed.height, g = currentResult.gripper;
+            const scale = Math.min((canvas.width - padding * 2) / pW, (canvas.height - padding * 2) / pH) * 0.9;
+            const offsetX = (canvas.width - pW * scale) / 2, offsetY = (canvas.height - pH * scale) / 2;
+
+            ctx.fillStyle = '#1f2937';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`開紙尺寸: ${Math.round(currentResult.feed.width)}×${Math.round(currentResult.feed.height)} mm`, 16, 20);
+            ctx.fillText(`成品尺寸: ${Math.round(currentResult.product.width)}×${Math.round(currentResult.product.height)} mm`, 16, 38);
+            ctx.fillText(`雙刀位: ${Math.round(currentResult.product.bleed * 2)} mm`, 16, 56);
+            
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(offsetX, offsetY, pW * scale, pH * scale);
+            ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.strokeRect(offsetX, offsetY, pW * scale, pH * scale);
+            
+            ctx.fillStyle = 'rgba(233, 69, 96, 0.2)'; 
+            ctx.fillRect(offsetX, offsetY + (pH - g.edge) * scale, pW * scale, g.edge * scale);
+            ctx.fillStyle = '#c0392b'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+            ctx.fillText(`咬口位 ${g.edge}mm`, offsetX + pW * scale / 2, offsetY + pH * scale + 15);
+            
+            ctx.fillStyle = 'rgba(52, 152, 219, 0.2)';
+            ctx.fillRect(offsetX, offsetY, pW * scale, g.tailEdge * scale);
+            ctx.fillStyle = '#2980b9'; ctx.textAlign = 'center';
+            ctx.fillText(`版尾位 ${g.tailEdge}mm`, offsetX + pW * scale / 2, offsetY - 5);
+            
+            ctx.fillStyle = 'rgba(243, 156, 18, 0.2)';
+            ctx.fillRect(offsetX, offsetY, g.sideGuide * scale, pH * scale);
+            ctx.fillStyle = '#d35400'; ctx.textAlign = 'right';
+            ctx.fillText(`側規位 ${g.sideGuide}mm`, offsetX - 5, offsetY + pH * scale / 2);
+            
+            ctx.fillStyle = 'rgba(155, 89, 182, 0.2)';
+            ctx.fillRect(offsetX + pW * scale - g.safetyMargin * scale, offsetY, g.safetyMargin * scale, pH * scale);
+            ctx.fillStyle = '#8e44ad'; ctx.textAlign = 'left';
+            ctx.fillText(`安全邊 ${g.safetyMargin}mm`, offsetX + pW * scale + 5, offsetY + pH * scale / 2);
+            
+            ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.strokeRect(offsetX + g.sideGuide * scale, offsetY + g.tailEdge * scale, currentResult.usable.width * scale, currentResult.usable.height * scale);
+            ctx.setLineDash([]);
+            
+            const bestLayout = currentResult.normal.total >= currentResult.rotated.total ? currentResult.normal : currentResult.rotated;
+            const isRotated = currentResult.normal.total < currentResult.rotated.total;
+            const itemW = (isRotated ? currentResult.layout.height : currentResult.layout.width) * scale;
+            const itemH = (isRotated ? currentResult.layout.width : currentResult.layout.height) * scale;
+            
+            // 抓取縮放後的出血尺寸
+            const b = currentResult.product.bleed * scale;
+
+            const startX = offsetX + (pW * scale - bestLayout.h * itemW) / 2;
+            
+            //  核心修正：排版整體起始 Y 軸向下平移一個「出血位 (b)」的距離
+            // 這樣畫出來的黑色成品線(底部)就會剛好完美貼齊咬口區塊的上方邊界
+            const startY = offsetY + (pH - g.edge) * scale - bestLayout.v * itemH + b;
+
+            for (let i = 0; i < bestLayout.h; i++) {
+                for (let j = 0; j < bestLayout.v; j++) {
+                    const x = startX + i * itemW, y = startY + j * itemH;
+                    
+                    // 出血框 (紅線)
+                    ctx.fillStyle = 'rgba(231, 76, 60, 0.05)'; 
+                    ctx.fillRect(x, y, itemW, itemH);
+                    ctx.strokeStyle = '#e74c3c'; 
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([3, 3]);
+                    ctx.strokeRect(x, y, itemW, itemH);
+                    ctx.setLineDash([]);
+                    
+                    // 成品框 (黑線)
+                    ctx.strokeStyle = '#000000'; 
+                    ctx.lineWidth = 1.5; 
+                    ctx.strokeRect(x + b, y + b, itemW - b * 2, itemH - b * 2);
+                    
+                }
+            }
+        }
+        
+        function drawMiniLayout(ctx, canvas, layout, isRotated) {
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            if (layout.total === 0) { ctx.fillStyle = '#999'; ctx.font = '14px Arial'; ctx.textAlign = 'center'; ctx.fillText('無法排版', canvas.width/2, canvas.height/2); return; }
+            
+            const pW = currentResult.feed.width, pH = currentResult.feed.height, g = currentResult.gripper;
+            const scale = Math.min((canvas.width - 20) / pW, (canvas.height - 20) / pH) * 0.9;
+            const offsetX = (canvas.width - pW * scale) / 2, offsetY = (canvas.height - pH * scale) / 2;
+            
+            ctx.strokeStyle = '#ccc'; ctx.strokeRect(offsetX, offsetY, pW * scale, pH * scale);
+            ctx.fillStyle = 'rgba(233, 69, 96, 0.2)'; ctx.fillRect(offsetX, offsetY + (pH - g.edge) * scale, pW * scale, g.edge * scale);
+            
+            const itemW = (isRotated ? currentResult.layout.height : currentResult.layout.width) * scale;
+            const itemH = (isRotated ? currentResult.layout.width : currentResult.layout.height) * scale;
+            
+            const b = currentResult.product.bleed * scale;
+            const startX = offsetX + (pW * scale - layout.h * itemW) / 2;
+            
+            //  這裡也同步加上 + b 進行平移
+            const startY = offsetY + (pH - g.edge) * scale - layout.v * itemH + b;
+            
+            for (let i = 0; i < layout.h; i++) {
+                for (let j = 0; j < layout.v; j++) {
+                    const x = startX + i * itemW, y = startY + j * itemH;
+                    
+                    // 出血框 (紅線)
+                    ctx.fillStyle = 'rgba(231, 76, 60, 0.05)';
+                    ctx.fillRect(x, y, itemW, itemH);
+                    ctx.strokeStyle = '#e74c3c'; 
+                    ctx.lineWidth = 0.5;
+                    ctx.setLineDash([2, 2]);
+                    ctx.strokeRect(x, y, itemW, itemH);
+                    ctx.setLineDash([]);
+                    
+                    // 成品框 (黑線)
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x + b, y + b, itemW - b * 2, itemH - b * 2);
+                }
+            }
+        }
+        
+        window.onload = function() { 
+            updateDateTime();
+            setInterval(updateDateTime, 1000);
+            generateCuttingOptions(); 
+        };
+    </script>
+</body>
+</html>
